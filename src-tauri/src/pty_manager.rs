@@ -17,7 +17,7 @@ struct PtyOutputPayload {
     data: String,
 }
 
-struct PtySession {
+pub(crate) struct PtySession {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     child: Box<dyn portable_pty::Child + Send + Sync>,
