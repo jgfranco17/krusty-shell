@@ -10,6 +10,7 @@
 # Build output
 node_modules
 /build
+/target
 /.svelte-kit
 /package
 vite.config.js.timestamp-*
