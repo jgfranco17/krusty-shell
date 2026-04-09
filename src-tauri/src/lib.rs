@@ -1,14 +1,25 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
+mod commands;
+mod config;
+mod pty_manager;
+
+use std::{collections::HashMap, sync::Mutex};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let initial_config = config::load_config();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .manage(config::ConfigState(Mutex::new(initial_config)))
+        .manage(pty_manager::PtyManager(Mutex::new(HashMap::new())))
+        .invoke_handler(tauri::generate_handler![
+            commands::create_session,
+            commands::close_session,
+            commands::write_to_session,
+            commands::resize_session,
+            commands::get_config,
+            commands::save_config,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,156 +1,103 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import { onMount } from "svelte";
+  import TabBar from "$lib/components/TabBar.svelte";
+  import TerminalPane from "$lib/components/TerminalPane.svelte";
+  import SettingsPanel from "$lib/components/SettingsPanel.svelte";
+  import { tabStore } from "$lib/state/tabs.svelte";
+  import { configStore } from "$lib/state/config.svelte";
+  import { createSession } from "$lib/ipc";
 
-  let name = $state("");
-  let greetMsg = $state("");
+  let showSettings = $state(false);
 
-  async function greet(event: Event) {
-    event.preventDefault();
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    greetMsg = await invoke("greet", { name });
-  }
+  onMount(async () => {
+    await configStore.load();
+    try {
+      const sessionId = await createSession();
+      tabStore.addTab(sessionId);
+    } catch (err) {
+      console.error("Failed to create initial session:", err);
+    }
+  });
 </script>
 
-<main class="container">
-  <h1>Welcome to Tauri + Svelte</h1>
-
-  <div class="row">
-    <a href="https://vitejs.dev" target="_blank">
-      <img src="/vite.svg" class="logo vite" alt="Vite Logo" />
-    </a>
-    <a href="https://tauri.app" target="_blank">
-      <img src="/tauri.svg" class="logo tauri" alt="Tauri Logo" />
-    </a>
-    <a href="https://kit.svelte.dev" target="_blank">
-      <img src="/svelte.svg" class="logo svelte-kit" alt="SvelteKit Logo" />
-    </a>
+<div class="app">
+  <div class="top-bar">
+    <TabBar />
+    <button
+      class="settings-btn"
+      onclick={() => (showSettings = true)}
+      aria-label="Open settings"
+      title="Settings"
+    >
+      ⚙
+    </button>
   </div>
-  <p>Click on the Tauri, Vite, and SvelteKit logos to learn more.</p>
 
-  <form class="row" onsubmit={greet}>
-    <input id="greet-input" placeholder="Enter a name..." bind:value={name} />
-    <button type="submit">Greet</button>
-  </form>
-  <p>{greetMsg}</p>
-</main>
+  <div class="terminal-area">
+    {#each tabStore.tabs as tab (tab.id)}
+      <TerminalPane
+        sessionId={tab.sessionId}
+        active={tabStore.activeTabId === tab.id}
+      />
+    {/each}
+  </div>
+
+  <SettingsPanel show={showSettings} onclose={() => (showSettings = false)} />
+</div>
 
 <style>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
-
-.logo.svelte-kit:hover {
-  filter: drop-shadow(0 0 2em #ff3e00);
-}
-
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
+  :global(*, *::before, *::after) {
+    box-sizing: border-box;
   }
 
-  a:hover {
-    color: #24c8db;
+  :global(body) {
+    margin: 0;
+    padding: 0;
+    background: #1a1a1a;
+    color: #d4d4d4;
+    font-family:
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+    overflow: hidden;
   }
 
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
   }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
 
+  .top-bar {
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+    height: 36px;
+  }
+
+  .terminal-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .settings-btn {
+    padding: 0 14px;
+    background: #252525;
+    border: none;
+    border-bottom: 1px solid #3a3a3a;
+    border-left: 1px solid #3a3a3a;
+    color: #666;
+    cursor: pointer;
+    font-size: 16px;
+    flex-shrink: 0;
+    transition: color 0.1s, background 0.1s;
+  }
+
+  .settings-btn:hover {
+    color: #fff;
+    background: #2e2e2e;
+  }
 </style>
