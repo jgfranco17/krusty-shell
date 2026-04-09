@@ -58,10 +58,7 @@ pub fn get_config(cfg: State<'_, ConfigState>) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-pub fn save_config(
-    config: AppConfig,
-    cfg: State<'_, ConfigState>,
-) -> Result<(), String> {
+pub fn save_config(config: AppConfig, cfg: State<'_, ConfigState>) -> Result<(), String> {
     let mut state = cfg.0.lock().unwrap();
     *state = config.clone();
     drop(state);

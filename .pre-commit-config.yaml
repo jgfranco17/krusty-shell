@@ -18,3 +18,33 @@ repos:
       - id: codespell
         args: [-w]
         files: ^.*\.(md|rs|jinja|yaml|yml|sh|feature)$
+
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --manifest-path src-tauri/Cargo.toml --
+        language: system
+        types: [rust]
+        pass_filenames: false
+
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+        language: system
+        types: [rust]
+        pass_filenames: false
+
+      - id: svelte-check
+        name: svelte-check
+        entry: npx svelte-check --fail-on-warnings
+        language: system
+        files: \.(svelte|ts)$
+        pass_filenames: false
+
+      - id: tsc
+        name: tsc (type-check)
+        entry: npx tsc --noEmit
+        language: system
+        files: \.ts$
+        pass_filenames: false

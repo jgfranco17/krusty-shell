@@ -121,10 +121,7 @@ pub fn resize_session(
     Ok(())
 }
 
-pub fn close_session(
-    sessions: &Mutex<HashMap<String, PtySession>>,
-    id: &str,
-) -> Result<()> {
+pub fn close_session(sessions: &Mutex<HashMap<String, PtySession>>, id: &str) -> Result<()> {
     let mut map = sessions.lock().unwrap();
     if let Some(mut session) = map.remove(id) {
         // Best-effort kill; process may already be dead
