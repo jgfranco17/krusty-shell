@@ -63,7 +63,7 @@
     );
 
     // Forward keystrokes to PTY
-    term.onData((data) => writeToSession(sessionId, data));
+    term.onData((data: string) => writeToSession(sessionId, data));
 
     // Resize terminal when container changes size
     const ro = new ResizeObserver(() => {
