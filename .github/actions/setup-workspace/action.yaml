@@ -1,0 +1,21 @@
+# action.yml
+---
+name: "Setup Workspace"
+description: "Sets up project environment"
+inputs:
+  build-target:
+    description: "The build target to run"
+    required: false
+    default: "release"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install dependencies
+      shell: bash
+      working-directory: "src-tauri"
+      run: |
+        cargo build --profile ${{ inputs.build-target }}
+
+    - name: Install Just
+      uses: extractions/setup-just@v2
