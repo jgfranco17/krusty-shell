@@ -1,6 +1,8 @@
-mod commands;
-mod config;
-mod pty_manager;
+pub mod commands;
+pub mod config;
+pub mod pty_manager;
+#[cfg(test)]
+mod test_helpers;
 
 use std::{collections::HashMap, sync::Mutex};
 

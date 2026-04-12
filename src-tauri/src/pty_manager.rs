@@ -24,9 +24,9 @@ pub(crate) struct PtySession {
     _reader_thread: std::thread::JoinHandle<()>,
 }
 
-pub struct PtyManager(pub Mutex<HashMap<String, PtySession>>);
+pub struct PtyManager(pub(crate) Mutex<HashMap<String, PtySession>>);
 
-pub fn spawn_session(
+pub(crate) fn spawn_session(
     id: String,
     shell: String,
     env_vars: Vec<EnvVar>,
@@ -88,7 +88,7 @@ pub fn spawn_session(
     Ok(())
 }
 
-pub fn write_to_session(
+pub(crate) fn write_to_session(
     sessions: &Mutex<HashMap<String, PtySession>>,
     id: &str,
     data: &[u8],
@@ -102,7 +102,7 @@ pub fn write_to_session(
     Ok(())
 }
 
-pub fn resize_session(
+pub(crate) fn resize_session(
     sessions: &Mutex<HashMap<String, PtySession>>,
     id: &str,
     rows: u16,
@@ -121,11 +121,135 @@ pub fn resize_session(
     Ok(())
 }
 
-pub fn close_session(sessions: &Mutex<HashMap<String, PtySession>>, id: &str) -> Result<()> {
+pub(crate) fn close_session(sessions: &Mutex<HashMap<String, PtySession>>, id: &str) -> Result<()> {
     let mut map = sessions.lock().unwrap();
     if let Some(mut session) = map.remove(id) {
         // Best-effort kill; process may already be dead
         let _ = session.child.kill();
     }
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_pty_manager_creation() {
+        let manager = PtyManager(Mutex::new(HashMap::new()));
+        let sessions = manager.0.lock().unwrap();
+        assert_eq!(sessions.len(), 0);
+    }
+
+    #[test]
+    fn test_pty_manager_empty_session_write_fails() {
+        let sessions = Mutex::new(HashMap::<String, PtySession>::new());
+        let result = write_to_session(&sessions, "nonexistent", b"test");
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("session not found"));
+    }
+
+    #[test]
+    fn test_pty_manager_empty_session_resize_fails() {
+        let sessions = Mutex::new(HashMap::<String, PtySession>::new());
+        let result = resize_session(&sessions, "nonexistent", 24, 80);
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("session not found"));
+    }
+
+    #[test]
+    fn test_pty_manager_close_nonexistent_session() {
+        let sessions = Mutex::new(HashMap::<String, PtySession>::new());
+        // close_session should not fail even if session doesn't exist
+        let result = close_session(&sessions, "nonexistent");
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_pty_output_payload_serialization() {
+        let payload = PtyOutputPayload {
+            id: "test-id".to_string(),
+            data: "test data".to_string(),
+        };
+
+        let json = serde_json::to_string(&payload).unwrap();
+        assert!(json.contains("test-id"));
+        assert!(json.contains("test data"));
+    }
+
+    #[test]
+    fn test_env_var_filtering() {
+        let env_vars = [
+            EnvVar {
+                key: "ENABLED".to_string(),
+                value: "yes".to_string(),
+                enabled: true,
+            },
+            EnvVar {
+                key: "DISABLED".to_string(),
+                value: "no".to_string(),
+                enabled: false,
+            },
+        ];
+
+        let enabled: Vec<_> = env_vars.iter().filter(|v| v.enabled).collect();
+        assert_eq!(enabled.len(), 1);
+        assert_eq!(enabled[0].key, "ENABLED");
+    }
+
+    #[test]
+    fn test_pty_size_creation() {
+        let size = PtySize {
+            rows: 24,
+            cols: 80,
+            pixel_width: 0,
+            pixel_height: 0,
+        };
+
+        assert_eq!(size.rows, 24);
+        assert_eq!(size.cols, 80);
+        assert_eq!(size.pixel_width, 0);
+        assert_eq!(size.pixel_height, 0);
+    }
+
+    #[test]
+    fn test_pty_size_custom_dimensions() {
+        let size = PtySize {
+            rows: 40,
+            cols: 120,
+            pixel_width: 0,
+            pixel_height: 0,
+        };
+
+        assert_eq!(size.rows, 40);
+        assert_eq!(size.cols, 120);
+    }
+
+    #[test]
+    fn test_pty_manager_concurrent_access() {
+        let manager = PtyManager(Mutex::new(HashMap::new()));
+
+        // Test that we can acquire multiple locks sequentially
+        {
+            let _sessions1 = manager.0.lock().unwrap();
+            // Lock should be released after this scope
+        }
+
+        {
+            let _sessions2 = manager.0.lock().unwrap();
+            // Should be able to acquire lock again
+        }
+    }
+
+    #[test]
+    fn test_command_builder_new() {
+        let cmd = CommandBuilder::new("/bin/bash");
+        // Just verify we can create a CommandBuilder without panicking
+        let _ = cmd;
+    }
 }
