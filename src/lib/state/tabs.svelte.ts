@@ -7,12 +7,11 @@ export interface Tab {
 class TabStore {
   tabs: Tab[] = $state([]);
   activeTabId: string | null = $state(null);
-  private counter = 0;
 
   addTab(sessionId: string): string {
-    this.counter++;
+    const nextNumber = this.tabs.length + 1;
     const id = crypto.randomUUID();
-    this.tabs.push({ id, sessionId, title: `Shell ${this.counter}` });
+    this.tabs.push({ id, sessionId, title: `Shell ${nextNumber}` });
     this.activeTabId = id;
     return id;
   }
